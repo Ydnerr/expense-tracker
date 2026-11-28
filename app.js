@@ -16,7 +16,8 @@ function persist() {
   try { localStorage.setItem(KEY, JSON.stringify(entries)); $('storageError').hidden = true; return true; }
   catch { $('storageError').hidden = false; return false; }
 }
-function money(amount) { return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(amount); }
+function money(amount) { return 'Rp' + new Intl.NumberFormat('id-ID').format(amount); }
+function parseAmount(value) { return Number(value.replaceAll('.', '')); }
 function currentMonth() { return monthPicker.value; }
 function displayDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
@@ -67,7 +68,7 @@ function localDate() {
   const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 }
 function startEdit(item) {
-  editingId = item.id; $('amount').value = item.amount; $('description').value = item.description; $('category').value = item.category; $('date').value = item.date;
+  editingId = item.id; $('amount').value = money(item.amount); $('description').value = item.description; $('category').value = item.category; $('date').value = item.date;
   $('formMode').textContent = 'EDIT CATATAN'; $('saveButton').firstChild.textContent = 'Simpan perubahan '; $('cancelEdit').hidden = false; $('amount').focus();
 }
 function removeEntry(id) {
@@ -80,7 +81,7 @@ function removeEntry(id) {
 form.addEventListener('submit', event => {
   event.preventDefault();
   if (!form.reportValidity()) return;
-  const amount = Number($('amount').value);
+  const amount = parseAmount($('amount').value);
   const description = $('description').value.trim();
   if (!Number.isSafeInteger(amount) || amount < 1 || !description) return;
   const entry = { id: editingId || (globalThis.crypto?.randomUUID?.() ?? `${Date.now()}-${Math.random()}`), amount, description, category: $('category').value, date: $('date').value };
@@ -90,6 +91,10 @@ form.addEventListener('submit', event => {
   resetForm(); render();
 });
 $('cancelEdit').addEventListener('click', resetForm);
+$('amount').addEventListener('input', event => {
+  const digits = event.target.value.replace(/\D/g, '');
+  event.target.value = digits ? new Intl.NumberFormat('id-ID').format(Number(digits)) : '';
+});
 monthPicker.addEventListener('change', render);
 $('exportButton').addEventListener('click', () => {
   const blob = new Blob([JSON.stringify(entries, null, 2)], { type: 'application/json' });
