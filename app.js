@@ -22,25 +22,43 @@ function displayDate(iso) {
   const [y, m, d] = iso.split('-').map(Number);
   return new Intl.DateTimeFormat('id-ID', { day: 'numeric', month: 'short' }).format(new Date(y, m - 1, d));
 }
+function monthLabel(iso) {
+  const [year, month] = iso.split('-').map(Number);
+  return new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(year, month - 1, 1));
+}
+function buildItem(item) {
+  const li = document.createElement('li'); li.className = 'expense-item';
+  const info = document.createElement('div'); info.className = 'expense-info';
+  const desc = document.createElement('strong'); desc.className = 'expense-description'; desc.textContent = item.description;
+  const meta = document.createElement('span'); meta.className = 'expense-meta'; meta.textContent = `${categories[item.category]} · ${displayDate(item.date)}`;
+  const amount = document.createElement('span'); amount.className = 'expense-amount'; amount.textContent = money(item.amount);
+  const actions = document.createElement('div'); actions.className = 'expense-actions';
+  for (const [label, action] of [['Edit', () => startEdit(item)], ['Hapus', () => removeEntry(item.id)]]) {
+    const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button'; button.textContent = label; button.setAttribute('aria-label', `${label} ${item.description}`); button.addEventListener('click', action); actions.append(button);
+  }
+  info.append(desc, meta); li.append(info, amount, actions); return li;
+}
 function render() {
-  const month = currentMonth();
-  const shown = entries.filter(x => x.date.startsWith(month)).sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  const sorted = entries.slice().sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id));
+  const shown = sorted.filter(x => x.date.startsWith(currentMonth()));
   $('monthTotal').textContent = money(shown.reduce((sum, x) => sum + x.amount, 0));
   $('entryCount').textContent = `${shown.length} catatan`;
-  $('historyMonth').textContent = new Intl.DateTimeFormat('id-ID', { month: 'long', year: 'numeric' }).format(new Date(`${month}-01T12:00:00`));
-  $('expenseList').replaceChildren(...shown.map(item => {
-    const li = document.createElement('li'); li.className = 'expense-item';
-    const info = document.createElement('div'); info.className = 'expense-info';
-    const desc = document.createElement('strong'); desc.className = 'expense-description'; desc.textContent = item.description;
-    const meta = document.createElement('span'); meta.className = 'expense-meta'; meta.textContent = `${categories[item.category]} · ${displayDate(item.date)}`;
-    const amount = document.createElement('span'); amount.className = 'expense-amount'; amount.textContent = money(item.amount);
-    const actions = document.createElement('div'); actions.className = 'expense-actions';
-    for (const [label, action] of [['Edit', () => startEdit(item)], ['Hapus', () => removeEntry(item.id)]]) {
-      const button = document.createElement('button'); button.type = 'button'; button.className = 'action-button'; button.textContent = label; button.setAttribute('aria-label', `${label} ${item.description}`); button.addEventListener('click', action); actions.append(button);
-    }
-    info.append(desc, meta); li.append(info, amount, actions); return li;
+
+  const groups = new Map();
+  for (const item of sorted) {
+    const month = item.date.slice(0, 7);
+    if (!groups.has(month)) groups.set(month, []);
+    groups.get(month).push(item);
+  }
+  const list = $('expenseList');
+  list.replaceChildren(...[...groups].map(([month, items]) => {
+    const group = document.createElement('li'); group.className = 'month-group';
+    const heading = document.createElement('h3'); heading.className = 'month-group-label'; heading.textContent = monthLabel(`${month}-01`);
+    const monthList = document.createElement('ul'); monthList.className = 'expense-list';
+    monthList.replaceChildren(...items.map(buildItem));
+    group.append(heading, monthList); return group;
   }));
-  $('emptyState').hidden = shown.length > 0;
+  $('emptyState').hidden = sorted.length > 0;
 }
 function resetForm() {
   editingId = null; form.reset(); $('date').value = localDate(); $('formMode').textContent = 'CATAT BARU'; $('saveButton').firstChild.textContent = 'Simpan catatan '; $('cancelEdit').hidden = true;
